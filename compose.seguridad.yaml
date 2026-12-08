@@ -1,0 +1,37 @@
+# Override que ACTIVA la autenticacion (usuarios + keyFile) en el replica set.
+# Uso (despues de crear usuarios y el keyFile, ver security/README.md):
+#   docker compose -f compose.yaml -f compose.seguridad.yaml up -d
+# Para volver atras: docker compose up -d --force-recreate mongo1 mongo2 mongo3
+#
+# El keyFile se copia a /tmp dentro del contenedor porque MongoDB exige
+# permisos 400, y un archivo montado desde Windows no los tiene.
+
+services:
+  mongo1:
+    entrypoint: ["bash", "-c", "cp /keyfile/mongo-keyfile /tmp/mongo-keyfile && chmod 400 /tmp/mongo-keyfile && exec mongod --replSet rs0 --bind_ip_all --port 27017 --keyFile /tmp/mongo-keyfile --auth"]
+    command: []
+    volumes:
+      - ./security/mongo-keyfile:/keyfile/mongo-keyfile:ro
+
+  mongo2:
+    entrypoint: ["bash", "-c", "cp /keyfile/mongo-keyfile /tmp/mongo-keyfile && chmod 400 /tmp/mongo-keyfile && exec mongod --replSet rs0 --bind_ip_all --port 27018 --keyFile /tmp/mongo-keyfile --auth"]
+    command: []
+    volumes:
+      - ./security/mongo-keyfile:/keyfile/mongo-keyfile:ro
+
+  mongo3:
+    entrypoint: ["bash", "-c", "cp /keyfile/mongo-keyfile /tmp/mongo-keyfile && chmod 400 /tmp/mongo-keyfile && exec mongod --replSet rs0 --bind_ip_all --port 27019 --keyFile /tmp/mongo-keyfile --auth"]
+    command: []
+    volumes:
+      - ./security/mongo-keyfile:/keyfile/mongo-keyfile:ro
+
+  # Con auth activa, rs.status() sin credenciales falla: usar el script seguro.
+  mongo-init:
+    volumes:
+      - ./security/iniciar_rs_seguro.js:/security/iniciar_rs_seguro.js:ro
+    command: ["mongosh", "--host", "mongo1", "--port", "27017", "--quiet", "/security/iniciar_rs_seguro.js"]
+
+  # La app Java usa el usuario app_ventas (contrasena tomada de .env).
+  java-prueba:
+    environment:
+      MONGO_URI: "mongodb://app_ventas:${MONGO_APP_PASSWORD}@mongo1:27017,mongo2:27018,mongo3:27019/farmacia?replicaSet=rs0&authSource=admin"
