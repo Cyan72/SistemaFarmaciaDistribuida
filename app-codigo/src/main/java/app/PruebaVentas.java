@@ -20,15 +20,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Pruebas de ventas: transaccion valida, rollback y concurrencia.
- *
- * Usa un medicamento y una sede de prueba (codigos MED-TEST / SED-TEST) con
- * sus propios ObjectId, y los elimina al terminar, asi no toca los datos reales.
- *
- * Ejecucion (dentro de Docker):
- *   docker compose --profile pruebas run --rm java-ventas
- */
 public class PruebaVentas {
 
     static final String COD_MED = "MED-TEST";
@@ -47,7 +38,7 @@ public class PruebaVentas {
 
             prepararDatosDePrueba();
 
-            // 1. Venta valida completa
+            // Venta valida completa
             resetStock(10);
             gestor.vender(medId, sedeId, 3, 5.0);
             check("venta valida descuenta stock", stock() == 7);
@@ -56,7 +47,7 @@ public class PruebaVentas {
             check("venta valida registra evento",
                 db.getCollection("eventos").countDocuments(Filters.eq("medicamento_id", medId)) == 1);
 
-            // 2. Error sin cambios parciales
+            // Error sin cambios parciales
             resetStock(2);
             long ventasAntes = db.getCollection("ventas").countDocuments();
             long eventosAntes = db.getCollection("eventos").countDocuments();
@@ -71,7 +62,7 @@ public class PruebaVentas {
             check("sin venta parcial", db.getCollection("ventas").countDocuments() == ventasAntes);
             check("sin evento parcial", db.getCollection("eventos").countDocuments() == eventosAntes);
 
-            // 3. Dos compradores simultaneos, stock = 1
+            // Dos compradores simultaneos, stock = 1
             resetStock(1);
             ExecutorService pool = Executors.newFixedThreadPool(2);
             CountDownLatch inicio = new CountDownLatch(1);
@@ -109,7 +100,6 @@ public class PruebaVentas {
         if (fallos > 0) System.exit(1);
     }
 
-    /** Crea (si no existen) la sede y el medicamento de prueba, respetando los validadores. */
     static void prepararDatosDePrueba() {
         db.getCollection("sedes").updateOne(
             Filters.eq("codigo", COD_SEDE),
@@ -136,7 +126,6 @@ public class PruebaVentas {
         return Filters.and(Filters.eq("medicamento_id", medId), Filters.eq("sede_id", sedeId));
     }
 
-    /** Deja el inventario de prueba con el stock indicado (documento valido segun el esquema). */
     static void resetStock(int stock) {
         db.getCollection("inventario").replaceOne(
             filtroInventario(),
@@ -153,7 +142,6 @@ public class PruebaVentas {
         return d.getInteger("stock");
     }
 
-    /** Borra todo lo creado por la prueba. */
     static void limpiar() {
         try {
             if (db == null || medId == null || sedeId == null) return;

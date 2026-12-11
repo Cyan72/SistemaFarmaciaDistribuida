@@ -17,14 +17,6 @@ import java.math.RoundingMode;
 import java.util.Date;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Registro de ventas con transaccion ACID.
- * Descuenta stock de inventario, guarda la venta y registra el evento
- * en una sola transaccion: o se hace todo o no se hace nada.
- *
- * medicamento_id y sede_id son ObjectId (asi lo exige el validador de
- * la coleccion inventario, ver database/validaciones.js).
- */
 public class GestorVentas {
 
     public static class StockInsuficienteException extends RuntimeException {
@@ -56,7 +48,6 @@ public class GestorVentas {
         }
         if (cantidad <= 0) throw new IllegalArgumentException("cantidad invalida");
 
-        // Total con 2 decimales exactos (evita 0.1 + 0.2 = 0.30000000000000004)
         final double total = BigDecimal.valueOf(precioUnitario)
             .multiply(BigDecimal.valueOf(cantidad))
             .setScale(2, RoundingMode.HALF_UP)
